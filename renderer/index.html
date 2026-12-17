@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:;">
+<title>SEO Otomasyon</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside>
+  <h1>SEO Otomasyon</h1>
+  <label class="side-label">Marka</label>
+  <select id="brandSelect"></select>
+  <nav>
+    <button data-tab="run" class="active">▶ Otomasyon</button>
+    <button data-tab="brands">🏷 Markalar</button>
+    <button data-tab="sitemaps">🗺 Sitemap'ler</button>
+    <button data-tab="settings">⚙ Ayarlar</button>
+  </nav>
+  <div id="toast"></div>
+</aside>
+<main>
+  <section id="tab-run">
+    <div class="bar">
+      <h2>Otomasyon</h2>
+      <div class="actions">
+        <button id="btnDry">Kuru Çalıştır</button>
+        <button id="btnRun" class="primary">Planı Çalıştır</button>
+        <button id="btnCancel">Durdur</button>
+      </div>
+    </div>
+    <div id="runInfo" class="muted"></div>
+    <table id="jobsTable"><thead><tr><th>Satır</th><th>Konu</th><th>Durum</th><th>Uyarı / Not</th><th>Bağlantılar</th><th></th></tr></thead><tbody></tbody></table>
+    <h3>Kayıtlar</h3>
+    <pre id="logBox"></pre>
+  </section>
+
+  <section id="tab-brands" hidden>
+    <div class="bar"><h2>Markalar</h2><button id="btnNewBrand" class="primary">+ Marka Ekle</button></div>
+    <div id="brandList"></div>
+    <form id="brandForm" hidden>
+      <h3 id="brandFormTitle">Yeni marka</h3>
+      <input type="hidden" name="id">
+      <div class="grid">
+        <label>Marka adı<input name="name" required></label>
+        <label>Web sitesi<input name="site_url" placeholder="https://ornek.com"></label>
+        <label>Platform<select name="platform"><option value="wordpress">WordPress</option><option value="custom">Özel yazılım (Webhook)</option></select></label>
+        <label>SEO eklentisi<select name="seo_plugin"><option value="yoast">Yoast</option><option value="rankmath">Rank Math</option><option value="none">Yok</option></select></label>
+        <label class="wide">E-Tablo linki (bağlantıya sahip herkes düzenleyebilir)<input name="sheet_url" placeholder="https://docs.google.com/spreadsheets/d/..."></label>
+        <label class="wide">Drive klasör linki<input name="drive_folder_url" placeholder="https://drive.google.com/drive/folders/..."></label>
+        <fieldset class="wide wpbox" id="wpBox">
+          <legend>WordPress yönetici bağlantısı <small id="wpPassState"></small></legend>
+          <div class="grid">
+            <label class="wide">WP yönetici giriş linki<input name="wp_admin_url" placeholder="https://ornek.com/wp-admin  (özel giriş adresi de olur)"></label>
+            <label>Yönetici kullanıcı adı<input name="wp_user" autocomplete="off"></label>
+            <label>Yönetici şifresi (kaydedilmez, tek seferlik)<input name="wp_admin_pass" type="password" autocomplete="off"></label>
+          </div>
+          <div class="actions"><button type="button" id="btnWpConnect" class="primary">Bağlan ve Uygulama Şifresi Oluştur</button><span class="muted">Şifre yalnızca bu adımda kullanılır; yayın için üretilen uygulama şifresi güvenli depoya yazılır.</span></div>
+          <details><summary class="muted">2FA/güvenlik eklentisi nedeniyle olmuyor mu? Elle yapıştır</summary>
+            <label class="wide">Uygulama şifresi<input name="wp_pass" type="password" autocomplete="off" placeholder="xxxx xxxx xxxx xxxx xxxx xxxx"></label>
+            <div class="actions"><button type="button" id="btnWpOpenProfile">WP profil sayfasını aç</button></div>
+          </details>
+        </fieldset>
+        <label>Webhook adresi (özel yazılım)<input name="webhook_url"></label>
+        <label>Webhook token <small id="whState"></small><input name="webhook_token" type="password" autocomplete="off"></label>
+        <label>Varsayılan kategori ID'leri (virgülle)<input name="default_category"></label>
+        <label>Varsayılan yazar ID<input name="default_author"></label>
+        <label>Saat dilimi<input name="tz" value="Europe/Istanbul"></label>
+        <label>Search Console mülkü<input name="gsc_property" placeholder="https://ornek.com/ veya sc-domain:ornek.com"></label>
+        <label class="wide">Marka ses profili (ton, hedef kitle, yasak kelimeler, örnek metin)<textarea name="voice" rows="4"></textarea></label>
+      </div>
+      <div class="actions"><button type="submit" class="primary">Kaydet</button><button type="button" id="btnBrandTest">Bağlantıyı Test Et</button><button type="button" id="btnBrandDelete" class="danger">Sil</button><button type="button" id="btnBrandCancel">Kapat</button></div>
+      <ul id="testResult"></ul>
+    </form>
+  </section>
+
+  <section id="tab-sitemaps" hidden>
+    <div class="bar"><h2>Sitemap'ler</h2><button id="btnSmRefresh">Tümünü Tara</button></div>
+    <div class="row"><input id="smUrl" placeholder="https://ornek.com/sitemap_index.xml"><button id="btnSmAdd" class="primary">+ Ekle</button></div>
+    <table id="smTable"><thead><tr><th>URL</th><th>Son tarama</th><th>Sayfa</th><th></th></tr></thead><tbody></tbody></table>
+    <p class="muted">Sitemap'ler iç linkleme (en fazla 5 link) ve çakışma uyarısı için kullanılır.</p>
+  </section>
+
+  <section id="tab-settings" hidden>
+    <div class="bar"><h2>Ayarlar</h2></div>
+    <form id="settingsForm">
+      <p id="secState" class="muted"></p>
+      <div class="grid">
+        <label>Claude API anahtarı <small data-s="claude_api_key"></small><input name="claude_api_key" type="password" autocomplete="off"></label>
+        <label>Claude model<input name="claude_model"></label>
+        <label>Serper API anahtarı <small data-s="serper_api_key"></small><input name="serper_api_key" type="password" autocomplete="off"></label>
+        <label>Arama ülkesi / dili<span class="inline"><input name="serp_gl" size="3"><input name="serp_hl" size="3"></span></label>
+        <label>Google OAuth istemci kimliği<input name="google_client_id"></label>
+        <label>Google OAuth gizli anahtarı <small data-s="google_client_secret"></small><input name="google_client_secret" type="password" autocomplete="off"></label>
+        <label>Parti sınırı (0 = sınırsız)<input name="batch_limit" type="number" min="0"></label>
+        <label class="check"><input name="approval_mode" type="checkbox"> Onay modu: önce Drive, onaydan sonra WordPress</label>
+      </div>
+      <div class="actions"><button type="submit" class="primary">Kaydet</button><button type="button" id="btnGoogle">Google ile Bağlan</button><span id="googleState" class="muted"></span></div>
+    </form>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

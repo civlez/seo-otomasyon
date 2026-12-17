@@ -1,0 +1,54 @@
+{
+  "name": "seo-otomasyon",
+  "productName": "SEO Otomasyon",
+  "version": "0.2.0",
+  "description": "E-Tablo içerik planından otomatik içerik üretimi, WordPress yayını ve Drive kaydı",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron-builder install-app-deps && electron .",
+    "test": "npm rebuild better-sqlite3 && node --test test/*.test.js",
+    "dist": "electron-builder",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win"
+  },
+  "build": {
+    "appId": "com.seootomasyon.app",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**",
+      "renderer/**",
+      "wp-plugin/**",
+      "package.json"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    }
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0"
+  },
+  "devDependencies": {
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0"
+  }
+}
