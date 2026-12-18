@@ -270,15 +270,28 @@ function makePipeline({ db, secrets, google, emit = () => {}, deps = {} }) {
     const checks = [];
     const t = async (name, fn) => { try { checks.push({ name, ok: true, detail: (await fn()) || 'Tamam' }); } catch (e) { checks.push({ name, ok: false, detail: e.message }); } };
     const sc = {};
-    await t('Google hesabı bağlı', async () => { if (!google.connected()) throw new Error('Bağlı değil (Ayarlar → Google ile Bağlan)'); });
-    await t('E-Tablo okuma', async () => { sc.sheet = parseSheetUrl(brand.sheet_url); sc.title = await google.sheetTitle(sc.sheet); const r = await google.readSheet(sc.sheet, sc.title); return `"${sc.title}" sekmesi, ${r.length} satır`; });
-    await t('E-Tablo yazma', async () => { await google.writeCells(sc.sheet, sc.title, [{ col: 'M', row: 1, value: HEADERS[12] }]); });
-    await t('Drive klasörü yazma', async () => { const f = await google.folderInfo(parseFolderUrl(brand.drive_folder_url)); if (!f.capabilities?.canAddChildren) throw new Error('Okuma var, yazma yok: klasörde düzenleme yetkisi gerekli'); return f.name; });
+    const googleOk = google.connected();
+    await t('Google hesabı bağlı', async () => { if (!googleOk) throw new Error('Bağlı değil (Ayarlar → Google ile Bağlan)'); });
+    const skip = (name, why) => checks.push({ name, ok: false, detail: 'Atlandı: ' + why });
+    if (googleOk) {
+      await t('E-Tablo okuma', async () => { sc.sheet = parseSheetUrl(brand.sheet_url); sc.title = await google.sheetTitle(sc.sheet); const r = await google.readSheet(sc.sheet, sc.title); return `"${sc.title}" sekmesi, ${r.length} satır`; });
+      if (sc.title) await t('E-Tablo yazma', async () => { await google.writeCells(sc.sheet, sc.title, [{ col: 'M', row: 1, value: HEADERS[12] }]); });
+      else skip('E-Tablo yazma', 'önce E-Tablo okuma başarılı olmalı');
+      await t('Drive klasörü yazma', async () => { const f = await google.folderInfo(parseFolderUrl(brand.drive_folder_url)); if (!f.capabilities?.canAddChildren) throw new Error('Okuma var, yazma yok: klasörde düzenleme yetkisi gerekli'); return f.name; });
+    } else {
+      skip('E-Tablo okuma', 'Google hesabı bağlı değil');
+      skip('E-Tablo yazma', 'Google hesabı bağlı değil');
+      skip('Drive klasörü yazma', 'Google hesabı bağlı değil');
+    }
     if (brand.platform === 'custom') {
       await t('Özel API (webhook)', async () => { if (!brand.webhook_url) throw new Error('Webhook adresi yok'); });
     } else {
       const wp = new d.WordPress(wpMod.siteBase(brand), brand.wp_user, secrets.get(`wp_pass:${brand.id}`));
-      await t('WordPress kimlik doğrulama', async () => { const me = await wp.me(); return `Kullanıcı: ${me.name}`; });
+      await t('WordPress kimlik doğrulama', async () => {
+        if (!secrets.get(`wp_pass:${brand.id}`)) throw new Error('Uygulama şifresi kayıtlı değil. "Bağlan ve Uygulama Şifresi Oluştur" butonuna basın (ya da şifreyi elle yapıştırın).');
+        try { const me = await wp.me(); return `Kullanıcı: ${me.name}`; }
+        catch (e) { if (/401/.test(e.message)) throw new Error(e.message + ' → Kullanıcı adı/uygulama şifresi yanlış olabilir; ya da sunucu Authorization başlığını engelliyor (hosting/güvenlik eklentisi).'); throw e; }
+      });
       await t('WordPress SEO eklentisi', async () => {
         const ns = await wp.namespaces();
         const found = ns.find(n => /yoast|rankmath/.test(n));

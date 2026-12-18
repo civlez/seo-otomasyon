@@ -1,7 +1,7 @@
 {
   "name": "seo-otomasyon",
   "productName": "SEO Otomasyon",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "E-Tablo içerik planından otomatik içerik üretimi, WordPress yayını ve Drive kaydı",
   "main": "main.js",
   "scripts": {

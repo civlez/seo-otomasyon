@@ -135,3 +135,15 @@ test('hata bir satırı durdurur, diğerleri sürer', async () => {
   assert.match(t.sheet[1][11], /API 529/);
   assert.match(t.sheet[2][11], /analiz patladı/);
 });
+
+test('bağlantı testi: Google bağlı değilse bağımlı testler "atlandı" der, hata atmaz', async () => {
+  const db = dbMod.open(':memory:');
+  const id = db.saveBrand({ name: 'M', site_url: 'http://127.0.0.1:9', platform: 'wordpress', wp_user: 'u', sheet_url: 'x', drive_folder_url: 'y' });
+  const pipe = makePipeline({ db, secrets: { get: () => null, set() {} }, google: { connected: () => false } });
+  const r = await pipe.testBrand(id);
+  const by = n => r.find(c => c.name === n);
+  assert.match(by('E-Tablo yazma').detail, /^Atlandı/);
+  assert.match(by('Drive klasörü yazma').detail, /^Atlandı/);
+  assert.match(by('WordPress kimlik doğrulama').detail, /Uygulama şifresi kayıtlı değil/);
+  assert.ok(!r.some(c => /replace/.test(c.detail)));
+});
