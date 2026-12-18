@@ -22,14 +22,16 @@ function makePipeline({ db, secrets, google, emit = () => {}, deps = {} }) {
   const stamp = tz => localIso(d.now(), tz).replace('T', ' ');
   const note = (brandId, jobId, level, msg) => { db.log(brandId, jobId, level, msg); emit('log', { brandId, jobId, level, msg }); };
 
+  // Her marka kendi Google hesabıyla çalışır
+  const gfor = brand => (google.forBrand ? google.forBrand(brand.id) : google);
   function sheetCtx(brand) {
-    return { sheet: parseSheetUrl(brand.sheet_url), folder: brand.drive_folder_url ? parseFolderUrl(brand.drive_folder_url) : null };
+    return { g: gfor(brand), sheet: parseSheetUrl(brand.sheet_url), folder: brand.drive_folder_url ? parseFolderUrl(brand.drive_folder_url) : null };
   }
 
   async function setCells(sc, rowNum, tz, cells) {
     const upd = Object.entries(cells).map(([col, value]) => ({ col, row: rowNum, value }));
     upd.push({ col: 'M', row: rowNum, value: stamp(tz) });
-    await google.writeCells(sc.sheet, sc.title, upd);
+    await sc.g.writeCells(sc.sheet, sc.title, upd);
   }
   function status(brand, jobId, sc, rowNum, st, extraCells = {}, warnings) {
     const patch = { status: st };
@@ -45,7 +47,7 @@ function makePipeline({ db, secrets, google, emit = () => {}, deps = {} }) {
     const head = rows[0] || [];
     const upd = [];
     HEADERS.forEach((h, i) => { if (!String(head[i] || '').trim()) upd.push({ col: COL(i), row: 1, value: h }); });
-    if (upd.length) await google.writeCells(sc.sheet, sc.title, upd);
+    if (upd.length) await sc.g.writeCells(sc.sheet, sc.title, upd);
   }
 
   // ---------- Tek satır ----------
@@ -105,7 +107,7 @@ function makePipeline({ db, secrets, google, emit = () => {}, deps = {} }) {
       // 6) Drive
       let driveUrl = '';
       const docHtml = `<h1>${an.title}</h1>\n${html}`;
-      if (sc.folder) driveUrl = await d.googleUpload(sc.folder, `${an.title}`, docHtml);
+      if (sc.folder) driveUrl = await d.googleUpload(sc.folder, `${an.title}`, docHtml, sc.g);
       else warnings.push('Drive klasörü tanımlı değil; doküman kaydedilmedi');
       if (driveUrl) cells.J = driveUrl;
 
@@ -184,8 +186,8 @@ function makePipeline({ db, secrets, google, emit = () => {}, deps = {} }) {
       const brand = db.getBrand(brandId);
       if (!brand?.sheet_url) throw new Error('Markanın E-Tablo linki tanımlı değil.');
       const sc = { ...sheetCtx(brand) };
-      sc.title = await google.sheetTitle(sc.sheet);
-      const rows = await google.readSheet(sc.sheet, sc.title);
+      sc.title = await sc.g.sheetTitle(sc.sheet);
+      const rows = await sc.g.readSheet(sc.sheet, sc.title);
       if (!dryRun) await ensureHeaders(sc, rows);
 
       const items = [];
@@ -226,7 +228,7 @@ function makePipeline({ db, secrets, google, emit = () => {}, deps = {} }) {
     const brand = db.getBrand(job.brand_id);
     const sc = { ...sheetCtx(brand), title: job.sheet_title };
     if (decision === 'skip') { await status(brand, jobId, sc, job.row_index, 'Atlandı', {}, job.warnings); return { status: 'Atlandı' }; }
-    const rows = await google.readSheet(sc.sheet, sc.title);
+    const rows = await sc.g.readSheet(sc.sheet, sc.title);
     const allTexts = rows.slice(1).map((r, i) => ({ rowNum: i + 2, text: `${r[0] || ''} ${r[5] || ''}` })).filter(x => x.text.trim());
     const item = { rowNum: job.row_index, topic: job.topic, typeCell: job.payload.typeCell, dateCell: job.payload.dateCell, others: allTexts.filter(o => o.rowNum !== job.row_index) };
     return processRow(brand, sc, item, { force: true, savedPlan: job.payload.plan, jobId });
@@ -270,14 +272,15 @@ function makePipeline({ db, secrets, google, emit = () => {}, deps = {} }) {
     const checks = [];
     const t = async (name, fn) => { try { checks.push({ name, ok: true, detail: (await fn()) || 'Tamam' }); } catch (e) { checks.push({ name, ok: false, detail: e.message }); } };
     const sc = {};
-    const googleOk = google.connected();
-    await t('Google hesabı bağlı', async () => { if (!googleOk) throw new Error('Bağlı değil (Ayarlar → Google ile Bağlan)'); });
+    const g = gfor(brand);
+    const googleOk = g.connected();
+    await t('Google hesabı bağlı', async () => { if (!googleOk) throw new Error('Bu marka için bağlı değil (marka formunda "Google ile Bağlan")'); return brand.google_email || 'Tamam'; });
     const skip = (name, why) => checks.push({ name, ok: false, detail: 'Atlandı: ' + why });
     if (googleOk) {
-      await t('E-Tablo okuma', async () => { sc.sheet = parseSheetUrl(brand.sheet_url); sc.title = await google.sheetTitle(sc.sheet); const r = await google.readSheet(sc.sheet, sc.title); return `"${sc.title}" sekmesi, ${r.length} satır`; });
-      if (sc.title) await t('E-Tablo yazma', async () => { await google.writeCells(sc.sheet, sc.title, [{ col: 'M', row: 1, value: HEADERS[12] }]); });
+      await t('E-Tablo okuma', async () => { sc.sheet = parseSheetUrl(brand.sheet_url); sc.title = await g.sheetTitle(sc.sheet); const r = await g.readSheet(sc.sheet, sc.title); return `"${sc.title}" sekmesi, ${r.length} satır`; });
+      if (sc.title) await t('E-Tablo yazma', async () => { await g.writeCells(sc.sheet, sc.title, [{ col: 'M', row: 1, value: HEADERS[12] }]); });
       else skip('E-Tablo yazma', 'önce E-Tablo okuma başarılı olmalı');
-      await t('Drive klasörü yazma', async () => { const f = await google.folderInfo(parseFolderUrl(brand.drive_folder_url)); if (!f.capabilities?.canAddChildren) throw new Error('Okuma var, yazma yok: klasörde düzenleme yetkisi gerekli'); return f.name; });
+      await t('Drive klasörü yazma', async () => { const f = await g.folderInfo(parseFolderUrl(brand.drive_folder_url)); if (!f.capabilities?.canAddChildren) throw new Error('Okuma var, yazma yok: klasörde düzenleme yetkisi gerekli'); return f.name; });
     } else {
       skip('E-Tablo okuma', 'Google hesabı bağlı değil');
       skip('E-Tablo yazma', 'Google hesabı bağlı değil');
@@ -302,7 +305,7 @@ function makePipeline({ db, secrets, google, emit = () => {}, deps = {} }) {
     return checks;
   }
 
-  d.googleUpload = d.googleUpload || ((folder, name, html) => google.uploadDoc(folder, name, html));
+  d.googleUpload = d.googleUpload || ((folder, name, html, g) => g.uploadDoc(folder, name, html));
   return { connectWordPress, runBrand, cancel, publishJob, resolveConflict, discardJob, refreshSitemaps, testBrand, processRow };
 }
 module.exports = { makePipeline, HEADERS };

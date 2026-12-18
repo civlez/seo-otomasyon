@@ -33,7 +33,7 @@ app.whenReady().then(() => {
   const dir = app.getPath('userData');
   db = dbMod.open(path.join(dir, 'seo-otomasyon.db'));
   secrets = new Secrets(safeStorage, dir);
-  google = new Google(secrets, () => db.getSettings().google_client_id, url => shell.openExternal(url));
+  google = new Google(secrets, () => db.getSettings().google_client_id, url => shell.openExternal(url), (acct, email) => db.setBrandEmail(Number(acct), email));
   pipe = makePipeline({
     db, secrets, google,
     emit: (ch, p) => {
@@ -46,15 +46,15 @@ app.whenReady().then(() => {
   handle('settings:get', () => ({
     ...db.getSettings(),
     secrets: Object.fromEntries(SECRET_KEYS.map(k => [k, secrets.has(k)])),
-    google_connected: google.connected(), secure_storage: secrets.available(),
+    secure_storage: secrets.available(),
   }));
   handle('settings:set', ({ settings = {}, secretValues = {} }) => {
     for (const k of SETTING_KEYS) if (k in settings) db.setSetting(k, settings[k]);
     for (const k of SECRET_KEYS) if (secretValues[k]) secrets.set(k, secretValues[k]);
     return true;
   });
-  handle('google:connect', () => google.connect());
-  handle('google:disconnect', () => google.disconnect());
+  handle('google:connect', brandId => google.forBrand(brandId).connect());
+  handle('google:disconnect', brandId => google.forBrand(brandId).disconnect());
 
   handle('brand:list', () => db.listBrands());
   handle('brand:get', id => ({ ...db.getBrand(id), has_wp_pass: secrets.has(`wp_pass:${id}`), has_webhook_token: secrets.has(`webhook_token:${id}`) }));
@@ -64,7 +64,7 @@ app.whenReady().then(() => {
     if (webhookToken) secrets.set(`webhook_token:${id}`, webhookToken);
     return id;
   });
-  handle('brand:delete', id => { db.deleteBrand(id); secrets.set(`wp_pass:${id}`, ''); });
+  handle('brand:delete', id => { db.deleteBrand(id); secrets.set(`wp_pass:${id}`, ''); secrets.set(`google_refresh_token:${id}`, ''); });
   handle('brand:test', id => pipe.testBrand(id));
   handle('brand:wp-connect', ({ brandId, adminPassword }) => pipe.connectWordPress(brandId, adminPassword));
 

@@ -33,6 +33,7 @@ function open(file) {
     CREATE TABLE IF NOT EXISTS logs (id INTEGER PRIMARY KEY AUTOINCREMENT, brand_id INTEGER, job_id INTEGER, level TEXT, msg TEXT, at TEXT DEFAULT CURRENT_TIMESTAMP);
   `);
   if (!db.prepare('PRAGMA table_info(brands)').all().some(c => c.name === 'wp_admin_url')) db.exec("ALTER TABLE brands ADD COLUMN wp_admin_url TEXT DEFAULT ''");
+  if (!db.prepare('PRAGMA table_info(brands)').all().some(c => c.name === 'google_email')) db.exec("ALTER TABLE brands ADD COLUMN google_email TEXT DEFAULT ''");
   const ins = db.prepare('INSERT OR IGNORE INTO settings(k,v) VALUES(?,?)');
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) ins.run(k, v);
 
@@ -50,6 +51,7 @@ function open(file) {
       }
       return db.prepare(`INSERT INTO brands(${cols.join(',')}) VALUES(${cols.map(c => '@' + c).join(',')})`).run(fill(b, cols)).lastInsertRowid;
     },
+    setBrandEmail(id, email) { db.prepare('UPDATE brands SET google_email=? WHERE id=?').run(email || '', id); },
     deleteBrand(id) {
       for (const t of ['sitemaps', 'pages', 'jobs', 'logs']) db.prepare(`DELETE FROM ${t} WHERE brand_id=?`).run(id);
       db.prepare('DELETE FROM brands WHERE id=?').run(id);

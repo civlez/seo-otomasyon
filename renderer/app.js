@@ -36,6 +36,7 @@ function fillForm(b) {
   $('#wpPassState').textContent = b.has_wp_pass ? '✓ kayıtlı' : '';
   $('#whState').textContent = b.has_webhook_token ? '✓ kayıtlı' : '';
   $('#testResult').innerHTML = '';
+  $('#googleAcct').textContent = b.google_email ? '✓ ' + b.google_email : (b.id ? 'bağlı değil' : '');
 }
 $('#btnNewBrand').onclick = () => { $('#brandForm').reset(); fillForm({ tz: 'Europe/Istanbul', id: '' }); $('#brandForm').elements.id.value = ''; $('#brandFormTitle').textContent = 'Yeni marka'; $('#brandForm').hidden = false; };
 async function editBrand(id) { const b = await safe(() => bridge.invoke('brand:get', id)); if (!b) return; $('#brandForm').reset(); fillForm(b); $('#brandFormTitle').textContent = b.name; $('#brandForm').hidden = false; }
@@ -129,7 +130,6 @@ async function loadSettings() {
   for (const k of ['claude_model', 'serp_gl', 'serp_hl', 'batch_limit', 'google_client_id']) f.elements[k].value = s[k] ?? '';
   f.elements.approval_mode.checked = s.approval_mode === '1';
   document.querySelectorAll('small[data-s]').forEach(el => el.textContent = s.secrets[el.dataset.s] ? '✓ kayıtlı' : '');
-  $('#googleState').textContent = s.google_connected ? '✓ Google bağlı' : 'Google bağlı değil';
   $('#secState').textContent = s.secure_storage ? 'Anahtarlar işletim sisteminin güvenli deposunda şifreli saklanır.' : '⚠ Güvenli depolama kullanılamıyor; anahtar kaydedilemez.';
 }
 $('#settingsForm').onsubmit = async e => {
@@ -141,7 +141,14 @@ $('#settingsForm').onsubmit = async e => {
   ['claude_api_key', 'serper_api_key', 'google_client_secret'].forEach(k => f.elements[k].value = '');
   toast('Ayarlar kaydedildi'); loadSettings();
 };
-$('#btnGoogle').onclick = async () => { toast('Tarayıcıda Google girişini tamamlayın…'); await safe(() => bridge.invoke('google:connect')); toast('Google bağlandı'); loadSettings(); };
+const brandIdOrAlert = () => { const id = +$('#brandForm').elements.id.value; if (!id) alert('Önce markayı kaydedin.'); return id; };
+$('#btnGoogleConnect').onclick = async () => {
+  const id = brandIdOrAlert(); if (!id) return;
+  toast('Tarayıcıda bu marka için kullanılacak Google hesabını seçin…');
+  const email = await safe(() => bridge.invoke('google:connect', id));
+  if (email !== undefined) { toast('Google bağlandı' + (email ? ': ' + email : '')); editBrand(id); }
+};
+$('#btnGoogleDisconnect').onclick = async () => { const id = brandIdOrAlert(); if (!id) return; await safe(() => bridge.invoke('google:disconnect', id)); editBrand(id); };
 
 bridge.invoke('app:version').then(v => { $('#ver').textContent = 'v' + v; }).catch(() => {});
 loadBrands().then(() => showTab('run'));

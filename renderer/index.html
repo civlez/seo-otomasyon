@@ -48,6 +48,10 @@
         <label>SEO eklentisi<select name="seo_plugin"><option value="yoast">Yoast</option><option value="rankmath">Rank Math</option><option value="none">Yok</option></select></label>
         <label class="wide">E-Tablo linki (bağlantıya sahip herkes düzenleyebilir)<input name="sheet_url" placeholder="https://docs.google.com/spreadsheets/d/..."></label>
         <label class="wide">Drive klasör linki<input name="drive_folder_url" placeholder="https://drive.google.com/drive/folders/..."></label>
+        <fieldset class="wide wpbox" id="googleBox">
+          <legend>Google hesabı (bu marka için) <small id="googleAcct"></small></legend>
+          <div class="actions"><button type="button" id="btnGoogleConnect" class="primary">Google ile Bağlan</button><button type="button" id="btnGoogleDisconnect">Bağlantıyı Kes</button><span class="muted">E-Tablo ve Drive klasörüne erişimi olan Gmail hesabıyla bağlanın. Her markada farklı hesap olabilir.</span></div>
+        </fieldset>
         <fieldset class="wide wpbox" id="wpBox">
           <legend>WordPress yönetici bağlantısı <small id="wpPassState"></small></legend>
           <div class="grid">
@@ -85,6 +89,7 @@
     <div class="bar"><h2>Ayarlar</h2></div>
     <form id="settingsForm">
       <p id="secState" class="muted"></p>
+      <p class="muted">Google hesabı her marka için Markalar sekmesinde ayrı bağlanır. Burada yalnızca Google uygulamasının (OAuth) kimliği tutulur.</p>
       <div class="grid">
         <label>Claude API anahtarı <small data-s="claude_api_key"></small><input name="claude_api_key" type="password" autocomplete="off"></label>
         <label>Claude model<input name="claude_model"></label>
@@ -95,7 +100,7 @@
         <label>Parti sınırı (0 = sınırsız)<input name="batch_limit" type="number" min="0"></label>
         <label class="check"><input name="approval_mode" type="checkbox"> Onay modu: önce Drive, onaydan sonra WordPress</label>
       </div>
-      <div class="actions"><button type="submit" class="primary">Kaydet</button><button type="button" id="btnGoogle">Google ile Bağlan</button><span id="googleState" class="muted"></span></div>
+      <div class="actions"><button type="submit" class="primary">Kaydet</button></div>
     </form>
   </section>
 </main>
