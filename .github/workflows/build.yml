@@ -1,8 +1,10 @@
 name: Build and release
+# main dalına her yüklemede çalışır: Windows + Mac derler, sürümü package.json'dan alıp Releases'e koyar.
 on:
   workflow_dispatch: {}
   push:
-    tags: ['v*']
+    branches: [main]
+    paths-ignore: ['README.md', '.gitignore']
 permissions:
   contents: write
 jobs:
@@ -32,9 +34,12 @@ jobs:
             dist/*.exe
   release:
     needs: build
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           path: out
@@ -42,4 +47,10 @@ jobs:
       - run: ls -R out
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" out/* --repo "${{ github.repository }}" --title "SEO Otomasyon ${{ github.ref_name }}" --generate-notes
+        run: |
+          TAG="${{ steps.v.outputs.tag }}"
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/* --clobber --repo "${{ github.repository }}"
+          else
+            gh release create "$TAG" out/* --target "${{ github.sha }}" --repo "${{ github.repository }}" --title "SEO Otomasyon $TAG" --generate-notes
+          fi
