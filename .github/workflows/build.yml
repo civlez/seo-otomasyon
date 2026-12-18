@@ -1,8 +1,10 @@
-name: Build installers
+name: Build and release
 on:
   workflow_dispatch: {}
   push:
     tags: ['v*']
+permissions:
+  contents: write
 jobs:
   build:
     strategy:
@@ -24,6 +26,20 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: SEO-Otomasyon-${{ matrix.os }}
+          if-no-files-found: error
           path: |
             dist/*.dmg
             dist/*.exe
+  release:
+    needs: build
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - run: ls -R out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" out/* --repo "${{ github.repository }}" --title "SEO Otomasyon ${{ github.ref_name }}" --generate-notes

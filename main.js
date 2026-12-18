@@ -42,6 +42,7 @@ app.whenReady().then(() => {
     },
   });
 
+  handle('app:version', () => app.getVersion());
   handle('settings:get', () => ({
     ...db.getSettings(),
     secrets: Object.fromEntries(SECRET_KEYS.map(k => [k, secrets.has(k)])),

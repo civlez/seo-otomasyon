@@ -1,6 +1,6 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
-const INVOKE = new Set(['settings:get', 'settings:set', 'google:connect', 'google:disconnect', 'brand:list', 'brand:get', 'brand:save', 'brand:delete', 'brand:test', 'brand:wp-connect',
+const INVOKE = new Set(['app:version', 'settings:get', 'settings:set', 'google:connect', 'google:disconnect', 'brand:list', 'brand:get', 'brand:save', 'brand:delete', 'brand:test', 'brand:wp-connect',
   'sitemap:list', 'sitemap:add', 'sitemap:remove', 'sitemap:refresh', 'run:start', 'run:cancel', 'job:list', 'job:approve', 'job:conflict', 'job:discard', 'logs:list', 'open:external']);
 const ON = new Set(['job', 'log', 'run-done']);
 contextBridge.exposeInMainWorld('api', {
